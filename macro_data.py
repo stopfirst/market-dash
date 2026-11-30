@@ -29,6 +29,9 @@ TICKERS = {
     "ACWI": "ACWI", "EFA": "EFA", "EEM": "EEM",
     "KOSPI": "^KS11", "USDKRW": "KRW=X", "USDJPY": "JPY=X", "BTC": "BTC-USD",
     "SMH": "SMH", "TQQQ": "TQQQ", "RSPD": "RSPD",
+    "GSPC": "^GSPC", "KOSDAQ": "^KQ11", "SILVER": "SI=F",
+    "SGOV": "SGOV", "BIL": "BIL", "SHV": "SHV",        # 초단기 국채(현금 파킹)
+    "KRE": "KRE", "ITA": "ITA", "GRID": "GRID", "URA": "URA",  # 지역은행 · 방산 · 전력망 · 원전
     "XLK": "XLK", "XLC": "XLC", "XLY": "XLY", "XLP": "XLP", "XLE": "XLE",
     "XLF": "XLF", "XLV": "XLV", "XLI": "XLI", "XLB": "XLB", "XLRE": "XLRE", "XLU": "XLU",
 }
@@ -49,7 +52,16 @@ FRED = {
     "HYOAS": "BAMLH0A0HYM2",   # 하이일드 스프레드 (%)
     "BROAD": "DTWEXBGS",       # 무역가중 달러(광의, 26개국) — BBDXY 무료 대용
     "EMUSD": "DTWEXEMEGS",     # 신흥국 대비 무역가중 달러
+    "MMF": "WRMFNS",           # 개인 MMF 잔고 (십억$, 주) — 기관 MMF 는 FRED 미제공
 }
+# 일정(미 동부 기준 날짜, 표시는 KST). 지난 일정은 자동으로 빠진다.
+EVENTS = [
+    ("2026-12-04", "미국 11월 고용", "12/4(금) 22:30"),
+    ("2026-12-09", "FOMC 금리 결정 (12/8~9, 점도표)", "12/10(목) 04:00"),
+    ("2026-12-10", "미국 11월 CPI", "12/10(목) 22:30"),
+    ("2026-12-18", "BOJ 금리 결정 (12/17~18)", "12/18(금) 낮"),
+    ("2026-12-18", "쿼드러플 위칭(선물·옵션 동시 만기)", "12/18(금)"),
+]
 PERIODS = {"d1": 1, "w1": 5, "m1": 21, "m3": 63}
 KEEP = 260
 
@@ -81,6 +93,7 @@ def prices() -> pd.DataFrame:
             df = yf.download(syms, start=start, interval="1d", auto_adjust=False,
                              progress=False, threads=True, group_by="column")
             C = df["Close"]
+            V = df["Volume"]
             break
         except Exception as e:
             if a == 2:
@@ -88,12 +101,15 @@ def prices() -> pd.DataFrame:
             time.sleep(3)
     inv = {v: k for k, v in TICKERS.items()}
     C = C.rename(columns=inv).sort_index()
+    V = V.rename(columns=inv).sort_index()
     C.index = pd.to_datetime(C.index).tz_localize(None)
+    V.index = pd.to_datetime(V.index).tz_localize(None)
     # 미국 주식장 마지막 완결일(SPY) 기준으로 맞춘다 — 24시간 종목의 장중 봉 제거
     last = C["SPY"].dropna().index[-1]
     C = C.loc[C.index <= last]
     C = C[C["SPY"].notna()]          # 미국 거래일 축으로 통일
-    return C.ffill(limit=3)
+    V = V.reindex(C.index)
+    return C.ffill(limit=3), V
 
 
 def chg(s: pd.Series, n: int):
@@ -147,7 +163,7 @@ def sig(key, name, score, value, why):
 
 def build() -> dict:
     print("1) 시세")
-    C = prices()
+    C, V = prices()
     print(f"  {C.shape[1]}종목 · 마지막 {C.index[-1].date()}")
     print("2) FRED")
     from concurrent.futures import ThreadPoolExecutor
@@ -358,6 +374,108 @@ def build() -> dict:
         chk("반도체 SMH", f"${sm['px']:.1f} · 1M {sm['m1']:+.1f}% · vs SPY {sm.get('rs_m1', 0):+.1f}%",
             ("50일선 위" if sm["a50"] else "50일선 아래") + (" · 상대약세" if alert else ""), alert)
 
+
+    # ── 보충 체크: 현금 대피 · 추세 · 순환 테마 ─────────────
+    extra = []
+    def ext(name, val, verdict, alert):
+        extra.append({"n": name, "v": val, "t": verdict, "a": alert})
+    # 1) 초단기 국채 ETF 거래대금 — 현금 파킹 수요 대용
+    try:
+        dv = sum((C[k] * V[k]).fillna(0) for k in ("SGOV", "BIL", "SHV") if k in C and k in V)
+        r20 = float(dv.tail(20).mean() / dv.tail(60).mean())
+        ext("초단기 국채 ETF 거래대금 (SGOV·BIL·SHV)", f"20일 평균 ${dv.tail(20).mean()/1e9:.2f}B/일 · 60일 대비 {r20:.2f}배",
+            "현금 파킹 수요 급증 — 돈이 단기채로 대피" if r20 >= 1.25 else
+            "평소보다 많음 — 대피 수요 증가" if r20 >= 1.1 else "평소 수준", r20 >= 1.1)
+    except Exception as e:
+        print(f"  ! T-bill 거래대금: {e}", file=sys.stderr)
+    mm = F.get("MMF")
+    if mm is not None and len(mm) > 5:
+        w4 = float(mm.iloc[-1] - mm.iloc[-5])
+        ext("개인 MMF 잔고 (WRMFNS)", f"${mm.iloc[-1]:,.0f}B · 4주 {w4:+,.0f}B ({mm.index[-1]:%Y-%m-%d})",
+            "MMF로 현금 유입" if w4 > 20 else "MMF에서 현금 유출" if w4 < -20 else "변화 작음", w4 > 20)
+    # 2) 추세: 200일선 · 고점 대비 낙폭
+    for k, nm in (("SPY", "S&P(SPY)"), ("QQQ", "나스닥(QQQ)"), ("SMH", "반도체(SMH)")):
+        s_ = C[k].dropna() if k in C else None
+        if s_ is None or len(s_) < 200:
+            continue
+        ma = float(s_.tail(200).mean()); dd = float(s_.iloc[-1] / s_.tail(252).max() - 1) * 100
+        gap = float(s_.iloc[-1] / ma - 1) * 100
+        ext(f"{nm} 200일선·낙폭", f"200일선 대비 {gap:+.1f}% · 52주 고점 대비 {dd:+.1f}%",
+            ("200일선 아래 — 하락 추세(CTA 매도 구간)" if gap < 0 else "200일선 위 — 큰 추세 유지"), gap < 0)
+    # 3) 거래량 + 횡보: '돈 없는 시장에서 횡보 = 하락'
+    sv = V["SPY"].dropna() if "SPY" in V else None
+    if sv is not None and len(sv) > 60:
+        vr = float(sv.tail(20).mean() / sv.tail(60).mean())
+        spm = (q.get("SPY") or {}).get("w1") or 0
+        flat = abs(spm) < 1.5
+        money_out = sum(1 for x in S if x["k"] in ("LIQ", "HY", "VIX") and x["s"] < 0) >= 2
+        ext("S&P 거래량·횡보 판정", f"거래량 20일/60일 {vr:.2f}배 · 1W {spm:+.1f}%",
+            ("횡보 + 돈 빠지는 장 → 하락 쪽" if flat and money_out else
+             "횡보 + 돈 들어오는 장 → 상승 쪽" if flat else
+             "횡보 아님 — 방향 진행 중"), flat and money_out)
+    # 4) 금리 곡선 이동 방식
+    r2, r10 = rates.get("US2Y"), rates.get("US10Y")
+    if r2 and r10 and r2.get("m1") is not None and r10.get("m1") is not None:
+        d2, d10 = r2["m1"], r10["m1"]
+        if d10 <= -10 and abs(d2) < 10:
+            t = "장기만 하락, 단기 고정 — 경기 둔화 걱정"
+        elif d2 < d10 - 10:
+            t = "단기 하락 주도 — 금리 인하 기대"
+        elif d10 > d2 + 10:
+            t = "장기 상승 주도 — 재정·기간 프리미엄 부담"
+        elif d2 > 10 and d10 > 10:
+            t = "단·장기 동반 상승 — 긴축 압력"
+        else:
+            t = "평행 이동 — 특이 신호 없음"
+        ext("금리 곡선 (1M 변화)", f"2년 {d2:+d}bp · 10년 {d10:+d}bp", t, d10 <= -10 and abs(d2) < 10 or (d2 > 10 and d10 > 10))
+    # 5) 순환 테마 (SPY 대비 1M)
+    def rs(k):
+        return (q.get(k) or {}).get("rs_m1")
+    th = [(k, rs(k)) for k in ("GRID", "URA", "ITA", "XLI") if rs(k) is not None]
+    if th:
+        smr = rs("SMH")
+        avg = float(np.mean([v for _, v in th]))
+        ext("AI 반도체 → 전력망·원전·방산·산업재", " · ".join(f"{k} {v:+.1f}%" for k, v in th) + (f" · SMH {smr:+.1f}%" if smr is not None else ""),
+            ("실물 설비 쪽으로 순환 중" if smr is not None and avg > smr + 3 and avg > 0 else
+             "실물 설비도 약세 — 순환보다 이탈" if avg < -2 else "뚜렷한 순환 없음"), False)
+    v = rs("IWM")
+    if v is not None:
+        ext("소형주 순환 (IWM vs SPY)", f"1M {v:+.1f}% · 1W {(q.get('IWM') or {}).get('rs_w1') or 0:+.1f}%",
+            "소형주로 순환 유입" if v > 1 else "소형주 약세" if v < -1 else "중립", False)
+    v = rs("KRE")
+    if v is not None:
+        ext("지역은행 (KRE vs SPY) — 신용 위험", f"1M {v:+.1f}% · 1M 절대 {(q.get('KRE') or {}).get('m1') or 0:+.1f}%",
+            "지역은행 상대약세 — 신용 경계" if v < -3 else "지역은행 안정", v < -3)
+    g1, s1 = (q.get("GOLD") or {}).get("w1"), (q.get("SPY") or {}).get("w1")
+    if g1 is not None and s1 is not None:
+        ext("금·은 (안전자산 / 현금화 투매)", f"금 1W {g1:+.1f}% · 은 1W {(q.get('SILVER') or {}).get('w1') or 0:+.1f}% · SPY 1W {s1:+.1f}%",
+            ("주식과 금 동반 하락 — 현금 마련용 투매" if g1 < -1 and s1 < -1 else
+             "금이 먼저 반등 — 반등 선행 신호" if g1 > 1 and g1 > s1 else "특이 신호 없음"), g1 < -1 and s1 < -1)
+    kq, ks = q.get("KOSDAQ"), q.get("KOSPI")
+    if kq and ks and kq.get("m1") is not None:
+        ext("코스닥 vs 코스피", f"코스닥 1W {kq['w1']:+.1f}% · 1M {kq['m1']:+.1f}% / 코스피 1W {ks['w1']:+.1f}% · 1M {ks['m1']:+.1f}%",
+            "코스닥 상대강세" if kq["m1"] > ks["m1"] + 1 else "코스피 상대강세" if kq["m1"] < ks["m1"] - 1 else "비슷", False)
+
+    # ── 반등/약세 판별 신호 ───────────────────────────
+    gs = q.get("GSPC") or {}
+    jp_px = (q.get("USDJPY") or {}).get("px")
+    sp_a200 = (q.get("SPY") or {}).get("a200")
+    judge = {
+        "up": [
+            {"n": "VIX 25 아래", "ok": bool(vx and vx["px"] < 25), "v": f"{vx['px']:.1f}" if vx else "—"},
+            {"n": "S&P 200일선 재돌파", "ok": bool(sp_a200), "v": "위" if sp_a200 else "아래"},
+            {"n": "금이 주식보다 먼저 반등 (1W)", "ok": bool(g1 is not None and s1 is not None and g1 > 1 and g1 > s1),
+             "v": f"금 {g1:+.1f}% · SPY {s1:+.1f}%" if g1 is not None and s1 is not None else "—"},
+        ],
+        "down": [
+            {"n": "S&P 6,344 이탈", "ok": bool(gs.get("px") and gs["px"] < 6344), "v": f"{gs['px']:,.0f}" if gs.get("px") else "—"},
+            {"n": "달러/엔 152 이하 (엔캐리 청산)", "ok": bool(jp_px and jp_px <= 152), "v": f"{jp_px:.1f}" if jp_px else "—"},
+            {"n": "하이일드 스프레드 1M +50bp 이상", "ok": bool(h and (h.get("m1") or 0) >= 50), "v": f"{h['m1']:+d}bp" if h and h.get("m1") is not None else "—"},
+        ],
+    }
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    events = [{"d": d, "n": n, "kst": k} for d, n, k in EVENTS if d >= today]
+
     idx = C.index[-KEEP:]
     series = {k: ser(C[k], idx) for k in C.columns}
     for k in ("US2Y", "US10Y", "HYOAS"):
@@ -370,7 +488,7 @@ def build() -> dict:
         "regime": regime, "regime_desc": rdesc, "score": total, "max": len(S),
         "dispersion": round(disp, 2),
         "signals": S,
-        "checks": checks, "fx": fx,
+        "checks": checks, "fx": fx, "extra": extra, "judge": judge, "events": events,
         "q": q, "rates": rates, "infl": infl, "liq": liq,
         "sector_rank": rank,
         "dates": [d.strftime("%Y-%m-%d") for d in idx],
