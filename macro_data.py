@@ -456,23 +456,6 @@ def build() -> dict:
         ext("코스닥 vs 코스피", f"코스닥 1W {kq['w1']:+.1f}% · 1M {kq['m1']:+.1f}% / 코스피 1W {ks['w1']:+.1f}% · 1M {ks['m1']:+.1f}%",
             "코스닥 상대강세" if kq["m1"] > ks["m1"] + 1 else "코스피 상대강세" if kq["m1"] < ks["m1"] - 1 else "비슷", False)
 
-    # ── 반등/약세 판별 신호 ───────────────────────────
-    gs = q.get("GSPC") or {}
-    jp_px = (q.get("USDJPY") or {}).get("px")
-    sp_a200 = (q.get("SPY") or {}).get("a200")
-    judge = {
-        "up": [
-            {"n": "VIX 25 아래", "ok": bool(vx and vx["px"] < 25), "v": f"{vx['px']:.1f}" if vx else "—"},
-            {"n": "S&P 200일선 재돌파", "ok": bool(sp_a200), "v": "위" if sp_a200 else "아래"},
-            {"n": "금이 주식보다 먼저 반등 (1W)", "ok": bool(g1 is not None and s1 is not None and g1 > 1 and g1 > s1),
-             "v": f"금 {g1:+.1f}% · SPY {s1:+.1f}%" if g1 is not None and s1 is not None else "—"},
-        ],
-        "down": [
-            {"n": "S&P 6,344 이탈", "ok": bool(gs.get("px") and gs["px"] < 6344), "v": f"{gs['px']:,.0f}" if gs.get("px") else "—"},
-            {"n": "달러/엔 152 이하 (엔캐리 청산)", "ok": bool(jp_px and jp_px <= 152), "v": f"{jp_px:.1f}" if jp_px else "—"},
-            {"n": "하이일드 스프레드 1M +50bp 이상", "ok": bool(h and (h.get("m1") or 0) >= 50), "v": f"{h['m1']:+d}bp" if h and h.get("m1") is not None else "—"},
-        ],
-    }
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     events = [{"d": d, "n": n, "kst": k} for d, n, k in EVENTS if d >= today]
 
@@ -488,7 +471,7 @@ def build() -> dict:
         "regime": regime, "regime_desc": rdesc, "score": total, "max": len(S),
         "dispersion": round(disp, 2),
         "signals": S,
-        "checks": checks, "fx": fx, "extra": extra, "judge": judge, "events": events,
+        "checks": checks, "fx": fx, "extra": extra, "events": events,
         "q": q, "rates": rates, "infl": infl, "liq": liq,
         "sector_rank": rank,
         "dates": [d.strftime("%Y-%m-%d") for d in idx],

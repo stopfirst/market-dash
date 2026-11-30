@@ -90,9 +90,6 @@ svg.sp{width:100%;height:46px;display:block;margin-top:4px}
   <div class="sec"><h2>현금 대피 · 추세 · 순환</h2><span class="hint">단기채 쏠림 · 200일선 · 테마 이동</span></div>
   <div class="card" id="extra"></div>
 
-  <div class="sec"><h2>반등 / 약세 판별</h2><span class="hint">조건이 몇 개 켜졌나</span></div>
-  <div class="grid2" id="judge"></div>
-
   <div class="sec"><h2>다가오는 일정</h2><span class="hint">한국 시간</span></div>
   <div class="card" id="events"></div>
 
@@ -153,10 +150,6 @@ function render(m){
     <span class="ck-n">${c.n}</span><span class="ck-v">${c.v}</span>${c.t?`<span class="ck-t" style="color:${c.a?"var(--dn)":"var(--ink-2)"}">${c.t}</span>`:""}</div>`;
   $("#extra").innerHTML=(m.extra||[]).map(ckRow).join("")+
     `<div class="xs dim" style="margin-top:6px">● = 주의 · 기관 MMF·펀드 현금비중은 무료 일간 데이터가 없어 초단기 국채 ETF 거래대금과 개인 MMF(주간, 발표 지연)로 대신 봅니다. 횡보 판정: 돈 빠지는 장(유동성·신용·VIX 중 2개 이상 역풍)의 횡보는 하락 쪽.</div>`;
-  const J=m.judge; if(J){ const box=(t,arr,col)=>{const n=arr.filter(x=>x.ok).length;
-    return `<div class="card"><div class="spk"><b>${t}</b><span style="color:${n?col:"var(--ink-3)"};font-weight:700">${n} / ${arr.length}</span></div>`+
-      arr.map(x=>`<div class="ck"><span class="ck-i" style="color:${x.ok?col:"var(--ink-3)"}">${x.ok?"●":"○"}</span><span class="ck-n">${x.n}</span><span class="ck-v">${x.v}</span></div>`).join("")+`</div>`;};
-    $("#judge").innerHTML=box("반등 신호",J.up,"var(--up)")+box("본격 약세 신호",J.down,"var(--dn)"); }
   $("#events").innerHTML=(m.events||[]).length?(m.events.map(e=>`<div class="ck"><span class="ck-i" style="color:var(--ink-3)">○</span><span class="ck-n">${e.n}</span><span class="ck-v">${e.kst}</span></div>`).join("")):`<div class="xs dim">예정된 일정 없음</div>`;
   $("#meter").innerHTML=m.signals.map(s=>`<i style="background:${COL[s.s]};opacity:${s.s?1:.35}" title="${s.n}"></i>`).join("");
   $("#sigs").innerHTML=m.signals.map(s=>`<div class="sig"><span class="dot" style="background:${COL[s.s]}"></span>
