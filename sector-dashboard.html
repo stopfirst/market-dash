@@ -217,6 +217,26 @@ label.fl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.09
 .sb-bar i{display:block;height:100%;background:var(--up);border-radius:3px}
 .sb-v,.sb-x{font-family:var(--mono);font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
 .qcap{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);margin-top:7px;line-height:1.5}
+.rsv-top{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 13px 10px;border-bottom:1px solid var(--line-soft)}
+.rsv-top .k{font-size:11.5px;color:var(--ink-3)}
+.rsv-top .v{font-family:var(--mono);font-size:21px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.rsv-leg{display:flex;align-items:center;justify-content:space-between;padding:9px 13px 4px;font-size:11px;color:var(--ink-3)}
+.rsv-leg b{font-family:var(--mono);color:var(--ink);font-size:11.5px}
+.rsv-leg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+.rsv-body{padding:2px 13px 4px}
+.rsv-row{display:grid;grid-template-columns:44px 82px 1fr;align-items:center;height:27px;font-size:12px}
+.rsv-row .tk{font-family:var(--mono);font-weight:700;font-size:12px;border:0;padding:0;background:none;cursor:default}
+.rsv-row .nm{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsv-ch{position:relative;height:100%}
+.rsv-ch::before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1.5px dashed #9AA3AE}
+.rsv-ch .g{position:absolute;top:0;bottom:0;border-left:1px solid var(--line-soft)}
+.rsv-b{position:absolute;top:5px;bottom:5px;border-radius:3px}
+.rsv-b.p{left:50%;background:#3F8A76}.rsv-b.n{right:50%;background:#B4545F}
+.rsv-l{position:absolute;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rsv-l.p{color:#3F8A76}.rsv-l.n{color:#B4545F}.rsv-l.z{color:var(--ink)}
+.rsv-dot{position:absolute;left:50%;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#9AA3AE}
+.rsv-ax{position:relative;height:18px;margin-left:126px;font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.rsv-ax span{position:absolute;transform:translateX(-50%)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -280,7 +300,19 @@ label.fl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.09
 
   <div class="sec"><h2>섹터</h2><span class="hint" id="benchK"></span></div>
   <div class="rule"></div>
-  <div class="seg" id="segPeriod"></div>
+  <div class="mmwrap" id="rsvWrap">
+    <div class="mmhead"><b>US Sector Relative Strength</b><span class="src" id="rsvAsof">—</span></div>
+    <div class="rsv-top">
+      <div><div class="k">VTI 당일 등락률</div><div class="v" id="rsvD1">—</div></div>
+      <div><div class="k" id="rsvPk">VTI 최근 5거래일</div><div class="v" id="rsvPv">—</div></div>
+    </div>
+    <div class="seg" id="segRsv" style="margin:9px 13px 0"></div>
+    <div class="rsv-leg"><span><i style="background:#B4545F"></i>시장 열위</span><b>VTI = 100</b><span><i style="background:#3F8A76"></i>시장 우위</span></div>
+    <div class="rsv-body" id="rsvBody"></div>
+    <div class="rsv-ax" id="rsvAx"></div>
+    <div class="mmfoot" id="rsvFoot">값 = (1+ETF 수익률) ÷ (1+VTI 수익률) × 100. 100보다 크면 같은 기간 VTI보다 강했다는 뜻 (종가 기준, 배당 제외).</div>
+  </div>
+  <div class="seg" id="segPeriod" style="margin-top:12px"></div>
   <div class="seg" id="segMode" style="margin-top:6px"></div>
 
   <div class="eyebrow" style="margin:15px 0 0">GICS 11 · SPDR</div>
@@ -302,7 +334,7 @@ label.fl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.09
     <div class="rows" id="rowsKR"></div>
   </div>
 
-  <div class="footer" id="footer">SECTOR + BREADTH · v2.6</div>
+  <div class="footer" id="footer">SECTOR + BREADTH · v2.7</div>
 </div>
 
 <div class="sheet" id="sheet">
@@ -411,7 +443,7 @@ const MM_COLS=[
 
 const DEFAULT_CFG={
   feedUrl:"", bench:"SPY", period:"m1", mode:"abs",
-  showKR:false, autoFetch:true, mmRows:12, quadGroup:"sector",
+  showKR:false, autoFetch:true, mmRows:12, quadGroup:"sector", rsvPeriod:"w1",
   tickersUS:null, tickersTH:null
 };
 
@@ -852,6 +884,53 @@ function renderSecBreadth(){
     }).join("");
 }
 
+/* ── VTI=100 상대강도 ── */
+const RSV=[["XBI","바이오테크"],["AIPO","AI 인프라"],["IBB","바이오제약"],["IFRA","미국 인프라"],["IYT","운송"],
+  ["IGF","글로벌 인프라"],["IWM","중소형주"],["XHB","주택건설"],["VTI","미국 전체시장"],["JETS","항공"],
+  ["IYR","미국 부동산"],["XLRE","대형 부동산"],["XRT","소매"],["KRE","지역은행"]];
+const RSV_P=[["d1",1,"하루","당일"],["w1",5,"일주일","최근 5거래일"],["m1",21,"한 달","최근 1개월(21거래일)"],
+  ["m3",63,"3달","최근 3개월(63거래일)"],["m6",126,"6달","최근 6개월(126거래일)"],["ytd",0,"올해","올해 들어(YTD)"]];
+function rsvRet(rows,ref,last){   // ref 날짜 종가 → last 날짜 종가 (날짜로 맞춘다)
+  if(!rows) return null; const m=new Map(rows.map(r=>[r.d,r.c]));
+  const a=m.get(last), b=m.get(ref); return (isNum(a)&&isNum(b)&&b)?a/b-1:null; }
+function renderRsv(){
+  const pk=CFG.rsvPeriod||"w1", P=RSV_P.find(x=>x[0]===pk)||RSV_P[1];
+  $("#segRsv").innerHTML=RSV_P.map(x=>`<button data-rv="${x[0]}" aria-pressed="${x[0]===P[0]}">${x[2]}</button>`).join("");
+  const V=DATA.series.VTI;
+  if(!V||V.length<Math.max(P[1],1)+2){ $("#rsvBody").innerHTML=`<div class="xs dim" style="padding:12px 0">VTI 시계열이 아직 없습니다 — 다음 자동 수집부터 표시됩니다.</div>`;
+    $("#rsvAx").innerHTML=""; $("#rsvD1").textContent="—"; $("#rsvPv").textContent="—"; return; }
+  const last=V[V.length-1].d, ref1=V[V.length-2].d;
+  let ri=V.length-1-P[1];
+  if(P[0]==="ytd"){ const y=last.slice(0,4); ri=V.findIndex(r=>r.d.slice(0,4)===y)-1; }   // 전년 마지막 종가
+  if(ri<0){ $("#rsvBody").innerHTML=`<div class="xs dim" style="padding:12px 0">이 기간을 계산할 시계열이 부족합니다.</div>`; $("#rsvAx").innerHTML=""; return; }
+  const ref=V[ri].d;
+  const v1=rsvRet(V,ref1,last), vp=rsvRet(V,ref,last);
+  const pc=x=>isNum(x)?`<span class="${x>=0?"up":"dn"}">${x>=0?"+":""}${(x*100).toFixed(2)}%</span>`:"—";
+  $("#rsvD1").innerHTML=pc(v1); $("#rsvPk").textContent="VTI "+P[3]; $("#rsvPv").innerHTML=pc(vp);
+  $("#rsvAsof").textContent=last.replace(/-/g,".")+" 미국 정규장 마감 기준";
+  const rows=[], miss=[];
+  RSV.forEach(([t,k])=>{ const r=rsvRet(DATA.series[t],ref,last);
+    if(r===null||!isNum(vp)) { miss.push(t); return; }
+    rows.push({t,k,v:t==="VTI"?100:100*(1+r)/(1+vp)}); });
+  rows.sort((a,b)=>b.v-a.v);
+  const dev=Math.max(...rows.map(r=>Math.abs(r.v-100)),0.5);
+  const step=dev<=2?1:dev<=5?2:dev<=12?4:dev<=25?10:20, span=Math.ceil(dev/step)*step;   // 축 반폭
+  const X=v=>50+(v-100)/span*34;     // 가운데 50%, 반폭 34% (라벨 자리 16%)
+  let grid=""; for(let g=-span;g<=span;g+=step) if(g) grid+=`<i class="g" style="left:${X(100+g)}%"></i>`;
+  $("#rsvBody").innerHTML=rows.map(r=>{
+    const w=Math.abs(X(r.v)-50), lab=r.v.toFixed(2);
+    let bar;
+    if(r.t==="VTI") bar=`<span class="rsv-dot"></span><span class="rsv-l z" style="left:calc(50% + 10px)">100.00</span>`;
+    else if(r.v>=100) bar=`<span class="rsv-b p" style="width:${w}%"></span><span class="rsv-l p" style="left:calc(${50+w}% + 5px)">${lab}</span>`;
+    else bar=`<span class="rsv-b n" style="width:${w}%"></span><span class="rsv-l n" style="right:calc(${50+w}% + 5px)">${lab}</span>`;
+    return `<div class="rsv-row" data-t="${r.t}"><span class="tk">${r.t}</span><span class="nm">${r.k}</span><div class="rsv-ch">${grid}${bar}</div></div>`;
+  }).join("");
+  let ax=""; for(let g=-span;g<=span;g+=step) ax+=`<span style="left:${X(100+g)}%">${100+g}</span>`;
+  $("#rsvAx").innerHTML=ax;
+  $("#rsvFoot").textContent="값 = (1+ETF 수익률) ÷ (1+VTI 수익률) × 100. 100보다 크면 같은 기간 VTI보다 강했다는 뜻 (종가 기준, 배당 제외)."+
+    (miss.length?` 아직 시세 없음: ${miss.join(", ")}.`:"");
+}
+
 /* ── 섹터 ── */
 function renderQuadSeg(){
   const opt=[["sector","섹터 11"],["theme","테마 19"],["all","전체 30"]];
@@ -995,14 +1074,14 @@ function renderQuad(){
   </svg>`;
 }
 function renderAll(){
-  renderTop(); renderStrip(); renderMM(); renderSecBreadth(); renderSegs();
+  renderTop(); renderStrip(); renderMM(); renderSecBreadth(); renderRsv(); renderSegs();
   renderQuadSeg();
   renderHeat($("#heatUS"),"us");
   renderRows($("#rowsTheme"),"th");
   renderCryptoNote(); renderQuad();
   $("#krBlock").hidden=!CFG.showKR;
   if(CFG.showKR) renderRows($("#rowsKR"),"kr");
-  $("#footer").textContent=`SECTOR + BREADTH · v2.6 · 저장:${Store.mode}`;
+  $("#footer").textContent=`SECTOR + BREADTH · v2.7 · 저장:${Store.mode}`;
 }
 
 /* ════ 시트 ════ */
@@ -1186,6 +1265,9 @@ function bind(){
   $("#segPeriod").addEventListener("click",async e=>{
     const p=e.target.closest("button")?.dataset.p; if(!p)return;
     CFG.period=p; await Store.set(K.CFG,CFG); renderAll(); });
+  $("#segRsv").addEventListener("click",async e=>{
+    const b=e.target.closest("[data-rv]"); if(!b) return;
+    CFG.rsvPeriod=b.dataset.rv; await Store.set(K.CFG,CFG); renderRsv(); });
   $("#segQuad").addEventListener("click",async e=>{
     const q=e.target.closest("button")?.dataset.q; if(!q)return;
     CFG.quadGroup=q; await Store.set(K.CFG,CFG); renderQuadSeg(); renderQuad(); });

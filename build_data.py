@@ -37,7 +37,10 @@ SECTORS = ["XLK","XLC","XLY","XLP","XLE","XLF","XLV","XLI","XLB","XLRE","XLU"]
 THEMES  = ["SMH","IGV","SKYY","GRID","URA","XOP","ITA","ARKX","BOTZ","CIBR",
            "QTUM","XBI","PAVE","IYT","GDX","FFTY",
            "WGMI","IBIT","ETHA"]          # 크립토는 이 3개만
-ETFS    = sorted(set(MACRO + SECTORS + THEMES))
+# VTI=100 상대강도 카드용 (시계열만 쓰면 된다)
+RS_VTI  = ["VTI","XBI","AIPO","IBB","IFRA","IYT","IGF","IWM","XHB",
+           "JETS","IYR","XLRE","XRT","KRE"]
+ETFS    = sorted(set(MACRO + SECTORS + THEMES + RS_VTI))
 
 # Stockbee TC2000 v12.4 스캔 필터 (스캔별로 다르다 — 전역 필터 아님)
 VOL_4PCT    = 100_000    # 4% 스캔: 당일 거래량 ≥ 10만주 AND V > V1
