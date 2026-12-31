@@ -85,9 +85,9 @@ body{
 .mmhead b{font-size:13px;letter-spacing:-.01em}
 .mmhead .src{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--ink-3)}
 .mmscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-/* 넓은 화면: Market Monitor만 본문 폭(760px) 밖으로 넓혀 표 전체를 한눈에 */
+/* 넓은 화면: 페이지 전체 폭을 넓혀 Market Monitor 표가 한눈에 들어오게 (카드만 튀어나오지 않게) */
 @media (min-width:840px){
-  .mmwrap.mmwide{position:relative;left:50%;transform:translateX(-50%);width:min(1240px,calc(100vw - 32px))}
+  .wrap,.topbar-in{max-width:1120px}
 }
 table.mm{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:var(--mmfs,11px);font-variant-numeric:tabular-nums;white-space:nowrap}
 table.mm th{
@@ -166,7 +166,7 @@ table.mm tr.today td.d{background:#FAFBFC}
 
 /* quad */
 .quad{margin-top:8px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:9px}
-.quad svg{width:100%;height:auto;display:block}
+.quad svg{width:100%;max-width:720px;margin:0 auto;height:auto;display:block}
 .qlegend{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;margin-top:7px}
 .ql{font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
 
@@ -341,7 +341,7 @@ label.fl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.09
     <div class="rows" id="rowsKR"></div>
   </div>
 
-  <div class="footer" id="footer">SECTOR + BREADTH · v2.10</div>
+  <div class="footer" id="footer">SECTOR + BREADTH · v2.11</div>
 </div>
 
 <div class="sheet" id="sheet">
@@ -799,9 +799,9 @@ function renderMM(){
   $("#mmFlags").innerHTML=F.map(([c,t])=>`<span class="flag ${c}">${t}</span>`).join("");
 
   $("#mmFoot").innerHTML=
-    `읽는 법 — 브레스는 <b>극단에서만</b> 씁니다. 극단적으로 나쁜 브레스는 바닥·반등 신호로 잘 작동하지만, `+
-    `극단적으로 좋은 브레스는 천장 신호로는 잘 듣지 않습니다(눌림 정도). 우선순위는 T2108의 방향, 일간 4% 추세, `+
-    `13%/34일 추세, 월간 25%·50% 상승 종목 수 순입니다. `+
+    `읽는 법 — 극단값은 <b>행동 제동장치</b>로만 씁니다. 과열(T2108>70, 맥클렐란>50, Bull20≥100)이면 추격 매수 자제, `+
+    `과매도(맥클렐란<−50, Bear20≥100)면 공포 투매 자제. 자체 6년 백테스트(2020-10~2026-11)에서 이 표로 지수의 다음날·5일·20일 방향을 `+
+    `맞힌다는 근거는 확인되지 않았습니다(통과 신호 수가 우연 수준). 'N일 뒤 상승 ○○%'는 기준선(아무 날 5일 59%, 20일 67%)과 비교하세요. `+
     `<span class="dim">계산식은 Stockbee가 공개한 TC2000 v12.4 스캔과 동일. Q25·13/34는 65·34일 최저/최고 종가 대비이며 `+
     `기간 시작점 대비가 아닙니다. 원본과의 잔여 차이는 유니버스(Telechart 목록)와 데이터 벤더 차이로, 수 % 수준이 정상입니다.</span>`;
 
@@ -1121,7 +1121,7 @@ function renderAll(){
   renderCryptoNote(); renderQuad();
   $("#krBlock").hidden=!CFG.showKR;
   if(CFG.showKR) renderRows($("#rowsKR"),"kr");
-  $("#footer").textContent=`SECTOR + BREADTH · v2.10 · 저장:${Store.mode}`;
+  $("#footer").textContent=`SECTOR + BREADTH · v2.11 · 저장:${Store.mode}`;
 }
 
 /* ════ 시트 ════ */
