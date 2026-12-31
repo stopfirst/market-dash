@@ -93,6 +93,9 @@ table.mm th{
 }
 table.mm th.grp{text-align:center;border-bottom:1px solid var(--line-soft);
   font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;padding:5px 4px;font-weight:700}
+table.mm th.grp.g0{color:#3D4652;background:#F1F3F5}
+table.mm th.g0{color:#3D4652}
+table.mm td.g0{background-color:rgba(60,70,82,.025)}
 table.mm th.grp.g1{color:#33506E;background:#EDF2F8}
 table.mm th.grp.g2{color:#6B4E8E;background:#F3EFF8}
 table.mm th.grp.g3{color:#9A6A0B;background:#FBF4E6}
@@ -334,7 +337,7 @@ label.fl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.09
     <div class="rows" id="rowsKR"></div>
   </div>
 
-  <div class="footer" id="footer">SECTOR + BREADTH · v2.7</div>
+  <div class="footer" id="footer">SECTOR + BREADTH · v2.8</div>
 </div>
 
 <div class="sheet" id="sheet">
@@ -413,6 +416,11 @@ const PERIODS=[{k:"d1",t:"1D"},{k:"w1",t:"1W"},{k:"m1",t:"1M"},{k:"m3",t:"3M"},{
 
 /* Market Monitor 컬럼 정의 (Stockbee) */
 const MM_COLS=[
+  {g:"INDEX", gk:"g0", c:[
+    {k:"ix:SPY", t:"SPY", h:"SPY 전일 종가 대비 등락률(%)", d:2},
+    {k:"ix:QQQ", t:"QQQ", h:"QQQ 전일 종가 대비 등락률(%)", d:2},
+    {k:"ix:IWM", t:"IWM", h:"IWM 전일 종가 대비 등락률(%)", d:2}
+  ]},
   {g:"PRIMARY", gk:"g1", c:[
     {k:"up4",  t:"4%↑",   h:"당일 4% 이상 상승 종목 수"},
     {k:"dn4",  t:"4%↓",   h:"당일 4% 이상 하락 종목 수"},
@@ -690,6 +698,8 @@ function renderStrip(){
 /* ── Market Monitor ── */
 function mmBg(k,v){
   if(!isNum(v)) return "";
+  if(k.startsWith("ix:")){ const a=Math.abs(v); const c=v>0?"21,122,79":"192,54,44";
+    return a>=2?`background:rgba(${c},.24)`:a>=1?`background:rgba(${c},.12)`:""; }
   const g=a=>`background:rgba(21,122,79,${a})`, r=a=>`background:rgba(192,54,44,${a})`;
   if(k==="up4") return v>700?g(.30):v>500?g(.20):v>300?g(.11):"";
   if(k==="dn4") return v>700?r(.30):v>500?r(.20):v>300?r(.11):"";
@@ -705,7 +715,16 @@ function mmBg(k,v){
   if(k==="nhnl") return v>200?g(.16):v<-200?r(.20):"";
   return "";
 }
+let MM_IX={};   // {SPY:{"2026-12-30":-0.89,...}}
+function mmIxBuild(){
+  MM_IX={};
+  ["SPY","QQQ","IWM"].forEach(t=>{ const S=(DATA.series||{})[t]||[], m={};
+    for(let i=1;i<S.length;i++){ const a=S[i-1]&&S[i-1].c, b=S[i]&&S[i].c;
+      if(isNum(a)&&isNum(b)&&a>0) m[S[i].d]=(b/a-1)*100; }
+    MM_IX[t]=m; });
+}
 function mmVal(row,k,d){
+  if(k.startsWith("ix:")){ const v=(MM_IX[k.slice(3)]||{})[row.d]; return isNum(v)?v:null; }
   if(k==="nhnl"){ const a=row.nh,b=row.nl; return (isNum(a)&&isNum(b))?a-b:null; }
   const v=row[k]; return isNum(v)?v:null;
 }
@@ -722,6 +741,7 @@ function renderMM(){
     return;
   }
   const rows=H.slice(-CFG.mmRows).reverse();
+  mmIxBuild();
   const meta=MM_COLS.flatMap(g=>g.c.map((c,i)=>({...c, gk:g.gk, first:i===0})));
   const head1=`<tr><th class="d" rowspan="2">날짜</th>`+
     MM_COLS.map(g=>`<th class="grp ${g.gk}" colspan="${g.c.length}">${g.g}</th>`).join("")+`</tr>`;
@@ -729,8 +749,10 @@ function renderMM(){
   const body=rows.map((r,i)=>{
     const tds=meta.map(c=>{
       const v=mmVal(r,c.k,c.d);
-      const txt=v===null?"—":(c.d?v.toFixed(c.d):fmtI(v));
-      return `<td class="${c.gk}${c.first?" gb":""}" style="${mmBg(c.k,v)}">${txt}</td>`;
+      const ix=c.k.startsWith("ix:");
+      const txt=v===null?"—":ix?(v>0?"+":"")+v.toFixed(2):(c.d?v.toFixed(c.d):fmtI(v));
+      const col=ix&&v!==null?(v>0?"color:#157A4F;":v<0?"color:#C0362C;":""):"";
+      return `<td class="${c.gk}${c.first?" gb":""}" style="${col}${mmBg(c.k,v)}">${txt}</td>`;
     }).join("");
     return `<tr class="${i===0?"today":""}"><td class="d">${(r.d||"").slice(5)}</td>${tds}</tr>`;
   }).join("");
@@ -1081,7 +1103,7 @@ function renderAll(){
   renderCryptoNote(); renderQuad();
   $("#krBlock").hidden=!CFG.showKR;
   if(CFG.showKR) renderRows($("#rowsKR"),"kr");
-  $("#footer").textContent=`SECTOR + BREADTH · v2.7 · 저장:${Store.mode}`;
+  $("#footer").textContent=`SECTOR + BREADTH · v2.8 · 저장:${Store.mode}`;
 }
 
 /* ════ 시트 ════ */
