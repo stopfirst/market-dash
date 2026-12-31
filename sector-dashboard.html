@@ -57,7 +57,7 @@ body{
 .dot.live{background:var(--up)}.dot.stale{background:var(--amber)}
 .spacer{flex:1}
 .iconbtn{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:7px;
-  padding:6px 10px;font-size:12px;font-family:var(--mono);cursor:pointer}
+  padding:6px 10px;font-size:12px;font-family:var(--mono);cursor:pointer;white-space:nowrap;flex-shrink:0}
 .iconbtn:active{background:var(--steel-soft)}
 .iconbtn.primary{border-color:var(--steel);color:var(--steel)}
 
@@ -251,9 +251,9 @@ label.fl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.09
 
 <div class="topbar">
   <div class="topbar-in">
-    <div>
+    <div style="min-width:0;flex:1 1 auto">
       <div class="date-k" id="dateK">—</div>
-      <div class="xs dim" id="freshK"><span class="dot"></span>데이터 없음</div>
+      <div class="xs dim" id="freshK" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="dot"></span>데이터 없음</div>
     </div>
     <div class="spacer"></div>
     <a class="iconbtn" href="./index.html" style="text-decoration:none">메뉴</a>
@@ -341,7 +341,7 @@ label.fl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.09
     <div class="rows" id="rowsKR"></div>
   </div>
 
-  <div class="footer" id="footer">SECTOR + BREADTH · v2.9</div>
+  <div class="footer" id="footer">SECTOR + BREADTH · v2.10</div>
 </div>
 
 <div class="sheet" id="sheet">
@@ -1121,7 +1121,7 @@ function renderAll(){
   renderCryptoNote(); renderQuad();
   $("#krBlock").hidden=!CFG.showKR;
   if(CFG.showKR) renderRows($("#rowsKR"),"kr");
-  $("#footer").textContent=`SECTOR + BREADTH · v2.9 · 저장:${Store.mode}`;
+  $("#footer").textContent=`SECTOR + BREADTH · v2.10 · 저장:${Store.mode}`;
 }
 
 /* ════ 시트 ════ */

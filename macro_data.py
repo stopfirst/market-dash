@@ -54,14 +54,41 @@ FRED = {
     "EMUSD": "DTWEXEMEGS",     # 신흥국 대비 무역가중 달러
     "MMF": "WRMFNS",           # 개인 MMF 잔고 (십억$, 주) — 기관 MMF 는 FRED 미제공
 }
-# 일정(미 동부 기준 날짜, 표시는 KST). 지난 일정은 자동으로 빠진다.
+# 일정: (미 동부 날짜, 이름, 미 동부 시각 "HH:MM" 또는 None). KST 표시는 자동 변환(서머타임 반영).
+# 출처: FOMC = federalreserve.gov/monetarypolicy/fomccalendars.htm (2026-12-30 갱신),
+#       고용·CPI = bls.gov/schedule/2027 (2026-11-09 갱신). 지난 일정은 자동으로 빠진다.
+# ⚠ 2027-06 이후는 비어 있음 — 다 소진되기 전에 이어서 채울 것(남은 일정이 2개 미만이면 경고 출력).
 EVENTS = [
-    ("2026-12-04", "미국 11월 고용", "12/4(금) 22:30"),
-    ("2026-12-09", "FOMC 금리 결정 (12/8~9, 점도표)", "12/10(목) 04:00"),
-    ("2026-12-10", "미국 11월 CPI", "12/10(목) 22:30"),
-    ("2026-12-18", "BOJ 금리 결정 (12/17~18)", "12/18(금) 낮"),
-    ("2026-12-18", "쿼드러플 위칭(선물·옵션 동시 만기)", "12/18(금)"),
+    ("2027-01-08", "미국 12월 고용", "08:30"),
+    ("2027-01-13", "미국 12월 CPI", "08:30"),
+    ("2027-01-27", "FOMC 금리 결정 (1/26~27)", "14:00"),
+    ("2027-02-05", "미국 1월 고용", "08:30"),
+    ("2027-02-11", "미국 1월 CPI", "08:30"),
+    ("2027-03-05", "미국 2월 고용", "08:30"),
+    ("2027-03-10", "미국 2월 CPI", "08:30"),
+    ("2027-03-17", "FOMC 금리 결정 (3/16~17, 점도표)", "14:00"),
+    ("2027-04-02", "미국 3월 고용", "08:30"),
+    ("2027-04-13", "미국 3월 CPI", "08:30"),
+    ("2027-04-28", "FOMC 금리 결정 (4/27~28)", "14:00"),
+    ("2027-05-07", "미국 4월 고용", "08:30"),
+    ("2027-05-12", "미국 4월 CPI", "08:30"),
+    ("2027-06-04", "미국 5월 고용", "08:30"),
+    ("2027-06-09", "FOMC 금리 결정 (6/8~9, 점도표)", "14:00"),
+    ("2027-06-10", "미국 5월 CPI", "08:30"),
 ]
+_WD = "월화수목금토일"
+
+
+def _kst_label(d: str, t: str | None) -> str:
+    from zoneinfo import ZoneInfo
+    if not t:
+        dt = datetime.fromisoformat(d)
+        return f"{dt.month}/{dt.day}({_WD[dt.weekday()]})"
+    et = datetime.fromisoformat(f"{d}T{t}").replace(tzinfo=ZoneInfo("America/New_York"))
+    k = et.astimezone(ZoneInfo("Asia/Seoul"))
+    return f"{k.month}/{k.day}({_WD[k.weekday()]}) {k:%H:%M}"
+
+
 PERIODS = {"d1": 1, "w1": 5, "m1": 21, "m3": 63}
 KEEP = 260
 
@@ -457,7 +484,9 @@ def build() -> dict:
             "코스닥 상대강세" if kq["m1"] > ks["m1"] + 1 else "코스피 상대강세" if kq["m1"] < ks["m1"] - 1 else "비슷", False)
 
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    events = [{"d": d, "n": n, "kst": k} for d, n, k in EVENTS if d >= today]
+    events = [{"d": d, "n": n, "kst": _kst_label(d, t)} for d, n, t in EVENTS if d >= today]
+    if len(events) < 2:
+        print(f"  ! 일정(EVENTS) 남은 항목 {len(events)}개 — macro_data.py EVENTS 보충 필요", file=sys.stderr)
 
     idx = C.index[-KEEP:]
     series = {k: ser(C[k], idx) for k in C.columns}
