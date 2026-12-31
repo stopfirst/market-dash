@@ -85,10 +85,14 @@ body{
 .mmhead b{font-size:13px;letter-spacing:-.01em}
 .mmhead .src{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--ink-3)}
 .mmscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-table.mm{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 넓은 화면: Market Monitor만 본문 폭(760px) 밖으로 넓혀 표 전체를 한눈에 */
+@media (min-width:840px){
+  .mmwrap.mmwide{position:relative;left:50%;transform:translateX(-50%);width:min(1240px,calc(100vw - 32px))}
+}
+table.mm{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:var(--mmfs,11px);font-variant-numeric:tabular-nums;white-space:nowrap}
 table.mm th{
   font-weight:600;font-size:9px;letter-spacing:.04em;color:var(--ink-2);
-  padding:6px 5px;border-bottom:1px solid var(--line);text-align:right;
+  padding:6px var(--mmpad,5px);border-bottom:1px solid var(--line);text-align:right;
   position:sticky;top:0;background:var(--card);
 }
 table.mm th.grp{text-align:center;border-bottom:1px solid var(--line-soft);
@@ -104,7 +108,7 @@ table.mm td.g1{background-color:rgba(51,80,110,.030)}
 table.mm td.g2{background-color:rgba(107,78,142,.030)}
 table.mm td.g3{background-color:rgba(154,106,11,.035)}
 table.mm .gb{border-left:2px solid var(--line)}
-table.mm td{padding:5px 5px;border-bottom:1px solid var(--line-soft);text-align:right}
+table.mm td{padding:5px var(--mmpad,5px);border-bottom:1px solid var(--line-soft);text-align:right}
 table.mm td.d,table.mm th.d{text-align:left;position:sticky;left:0;background:var(--card);
   box-shadow:1px 0 0 var(--line-soft);color:var(--ink-2);padding-left:9px}
 table.mm tr:last-child td{border-bottom:0}
@@ -279,7 +283,7 @@ label.fl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.09
   <div class="sec"><h2>마켓 브레스</h2><span class="hint">Stockbee Market Monitor</span></div>
   <div class="rule"></div>
   <div class="gauges" id="gauges"></div>
-  <div class="mmwrap" style="margin-top:9px">
+  <div class="mmwrap mmwide" style="margin-top:9px">
     <div class="mmhead"><b>Market Monitor</b><span class="src" id="mmSrc">—</span></div>
     <div class="flagbar" id="mmFlags"></div>
     <div class="mmscroll"><table class="mm" id="mmTable"></table></div>
@@ -337,7 +341,7 @@ label.fl{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.09
     <div class="rows" id="rowsKR"></div>
   </div>
 
-  <div class="footer" id="footer">SECTOR + BREADTH · v2.8</div>
+  <div class="footer" id="footer">SECTOR + BREADTH · v2.9</div>
 </div>
 
 <div class="sheet" id="sheet">
@@ -728,6 +732,19 @@ function mmVal(row,k,d){
   if(k==="nhnl"){ const a=row.nh,b=row.nl; return (isNum(a)&&isNum(b))?a-b:null; }
   const v=row[k]; return isNum(v)?v:null;
 }
+/* 표가 칸보다 넓으면 글자·여백을 줄여 맞춤 (최소 9px, 그래도 넘치면 가로 스크롤) */
+function mmFit(){
+  const box=$(".mmwide .mmscroll"), t=$("#mmTable"); if(!box||!t||!box.clientWidth) return;
+  const steps=[[11,5],[10.5,4],[10,3.5],[9.5,3],[9,2.5]];
+  for(const [fs,pd] of steps){
+    t.style.setProperty("--mmfs",fs+"px"); t.style.setProperty("--mmpad",pd+"px");
+    if(t.scrollWidth<=box.clientWidth+1) break;
+  }
+}
+let _mmFitT, _mmW=0;
+if(window.ResizeObserver) new ResizeObserver(es=>{ const w=Math.round(es[0].contentRect.width);
+  if(w&&w!==_mmW){ _mmW=w; clearTimeout(_mmFitT); _mmFitT=setTimeout(mmFit,80); } })
+  .observe(document.querySelector(".mmwide .mmscroll")||document.body);
 function renderMM(){
   const H=DATA.breadth||[];
   const cols=MM_COLS.flatMap(g=>g.c);
@@ -757,6 +774,7 @@ function renderMM(){
     return `<tr class="${i===0?"today":""}"><td class="d">${(r.d||"").slice(5)}</td>${tds}</tr>`;
   }).join("");
   $("#mmTable").innerHTML=head1+head2+body;
+  mmFit();
   $("#mmSrc").textContent=(DATA.src.breadth||"—")+(DATA.universe?` · 유니버스 ${fmtI(DATA.universe)}`:"");
 
   /* 극단 감지 */
@@ -1103,7 +1121,7 @@ function renderAll(){
   renderCryptoNote(); renderQuad();
   $("#krBlock").hidden=!CFG.showKR;
   if(CFG.showKR) renderRows($("#rowsKR"),"kr");
-  $("#footer").textContent=`SECTOR + BREADTH · v2.8 · 저장:${Store.mode}`;
+  $("#footer").textContent=`SECTOR + BREADTH · v2.9 · 저장:${Store.mode}`;
 }
 
 /* ════ 시트 ════ */
